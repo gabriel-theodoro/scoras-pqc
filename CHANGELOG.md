@@ -30,6 +30,17 @@ is removed or its meaning changes.
   Every `scan` and `cert` file counts, and the report names the files that
   record the same `root`; for an endpoint measured more than once, the latest
   measurement counts and the report says how many were replaced.
+- Canonical identifiers in the algorithm catalog. Each entry names the
+  families of the CycloneDX cryptography registry (`cryptography-defs.json`)
+  that describe it, or says why it has none, and carries its object identifier
+  where one identifier covers it (per parameter set for ML-KEM, ML-DSA, SLH-DSA
+  and EdDSA). Where an algorithm has no single identifier, such as AES, whose
+  identifiers depend on the mode, the field is left out. The CBOM emits
+  `cryptoProperties.oid` for algorithm components, and takes
+  `algorithmProperties.algorithmFamily` from the catalog. The JSON
+  `schema_version` stays 1: the change is additive. `tests/registry.rs` fails
+  when an entry has no registry match and no justification;
+  `scripts/fetch-schemas.sh` now also downloads the registry (checksum pinned).
 
 ## [0.3.1] - 2026-12-31
 
