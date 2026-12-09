@@ -65,33 +65,6 @@ pub fn primitive(name: &str, p: Primitive) -> Option<&'static str> {
     })
 }
 
-/// CycloneDX 1.7 algorithm family, when the family is in its list.
-fn family(name: &str) -> Option<&'static str> {
-    Some(match name {
-        "ECDH" | "X25519" | "X448" => "ECDH",
-        "DH" => "FFDH",
-        "ML-KEM" => "ML-KEM",
-        "ECDSA" => "ECDSA",
-        "EdDSA" => "EdDSA",
-        "DSA" => "DSA",
-        "ML-DSA" => "ML-DSA",
-        "SLH-DSA" => "SLH-DSA",
-        "AES-128" | "AES-192" | "AES-256" => "AES",
-        "ChaCha20-Poly1305" => "ChaCha20",
-        "3DES" => "3DES",
-        "DES" => "DES",
-        "RC2" => "RC2",
-        "RC4" => "RC4",
-        "Blowfish" => "Blowfish",
-        "MD4" => "MD4",
-        "MD5" => "MD5",
-        "SHA-1" => "SHA-1",
-        "SHA-256" | "SHA-384" | "SHA-512" => "SHA-2",
-        "SHA3-256" | "SHA3-384" | "SHA3-512" => "SHA-3",
-        _ => return None,
-    })
-}
-
 /// The parameter set: what follows the name in the parameter (`ML-KEM-768`
 /// gives `768`), or the size in the name (`AES-128` gives `128`).
 fn parameter_set(name: &str, parameter: Option<&str>) -> Option<String> {
@@ -398,6 +371,7 @@ fn asset_component(a: &Asset<'_>, spec: CbomSpec) -> Value {
         });
     }
 
+    let entry = algorithms::algorithm(a.name, a.primitive);
     let mut ap = Map::new();
     let param = a.parameter.unwrap_or("");
     let mut prim = primitive(a.name, a.primitive).unwrap_or("unknown");
@@ -413,7 +387,7 @@ fn asset_component(a: &Asset<'_>, spec: CbomSpec) -> Value {
     }
     ap.insert("primitive".into(), json!(prim));
     if spec == CbomSpec::V1_7
-        && let Some(fam) = family(a.name)
+        && let Some(fam) = entry.and_then(|e| e.family())
     {
         ap.insert("algorithmFamily".into(), json!(fam));
     }
@@ -469,11 +443,17 @@ fn asset_component(a: &Asset<'_>, spec: CbomSpec) -> Value {
         Primitive::Signature if a.name == "RSA" => format!("{base}-signature"),
         _ => base,
     };
+    let mut cp = Map::new();
+    cp.insert("assetType".into(), json!("algorithm"));
+    cp.insert("algorithmProperties".into(), Value::Object(ap));
+    if let Some(oid) = entry.and_then(|e| e.oid_for(a.parameter)) {
+        cp.insert("oid".into(), json!(oid));
+    }
     json!({
         "type": "cryptographic-asset",
         "bom-ref": format!("crypto/algorithm/{base}"),
         "name": display,
-        "cryptoProperties": { "assetType": "algorithm", "algorithmProperties": ap },
+        "cryptoProperties": cp,
         "evidence": evidence,
         "properties": props,
     })
