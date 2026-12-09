@@ -22,6 +22,10 @@ by Scoras Digital.
   tls   offers X25519MLKEM768, the hybrid key exchange that current browsers
         offer, and reports what the server negotiates, plus the certificate
         key, signature and expiry (handshake only).
+  ssh   reads the key exchange, host key and cipher algorithms an SSH server
+        offers (its identification string and SSH_MSG_KEXINIT name-lists,
+        RFC 4253) and reports whether it offers a hybrid post-quantum key
+        exchange. It authenticates nothing and starts no key exchange.
   cert  reads certificate and key files (PEM, DER, JSON Web Keys, OpenSSH)
         and reports each one's algorithm, key size or curve, signature,
         subject, issuer and validity (read-only, offline; never the content
@@ -59,6 +63,8 @@ pub enum Command {
     Scan(ScanArgs),
     /// Probe TLS endpoints for the hybrid post-quantum key exchange (handshake only).
     Tls(TlsArgs),
+    /// Read the algorithms SSH servers offer, for the hybrid post-quantum key exchange (no key exchange, no authentication).
+    Ssh(SshArgs),
     /// Describe certificate and key files: algorithm, size, signature, issuer, validity (read-only, offline).
     Cert(CertArgs),
     /// Merge the JSON outputs of scan, tls and cert in a directory into one CBOM (read-only, offline).
@@ -219,6 +225,58 @@ pub struct TlsArgs {
 }
 
 #[derive(Debug, Args)]
+pub struct SshArgs {
+    /// Hosts to probe, as HOST, HOST:PORT or [IPv6]:PORT.
+    #[arg(value_name = "HOST")]
+    pub targets: Vec<String>,
+
+    /// CSV file with columns `host,category[,port]` (header row optional).
+    #[arg(long, value_name = "CSV")]
+    pub hosts: Option<PathBuf>,
+
+    /// Directory where reports are written.
+    #[arg(long, value_name = "DIR", default_value = "report")]
+    pub out: PathBuf,
+
+    /// Comma-separated output formats: md, json, csv, cbom.
+    #[arg(
+        long,
+        value_name = "LIST",
+        value_delimiter = ',',
+        default_value = "md,json"
+    )]
+    pub format: Vec<Format>,
+
+    /// CycloneDX version of the CBOM (`--format cbom`) [default: 1.6].
+    #[arg(long, value_name = "VERSION")]
+    pub cbom_spec: Option<CbomSpec>,
+
+    /// Hosts probed in parallel.
+    #[arg(long, value_name = "N", default_value_t = 8, value_parser = clap::value_parser!(u32).range(1..=256))]
+    pub concurrency: u32,
+
+    /// Per-host timeout in seconds.
+    #[arg(long, value_name = "SECS", default_value_t = 10, value_parser = clap::value_parser!(u64).range(1..=120))]
+    pub timeout: u64,
+
+    /// Default port when a host does not specify one.
+    #[arg(long, value_name = "PORT", default_value_t = 22)]
+    pub port: u16,
+
+    /// Exit with code 1 when a finding at or above this severity is found.
+    #[arg(long, value_name = "LEVEL")]
+    pub fail_on: Option<FailOn>,
+
+    /// Report language [default: from LC_ALL / LC_MESSAGES / LANG, else en].
+    #[arg(long, value_name = "LANG")]
+    pub lang: Option<Lang>,
+
+    /// Print only errors to the terminal.
+    #[arg(long, short)]
+    pub quiet: bool,
+}
+
+#[derive(Debug, Args)]
 pub struct CertArgs {
     /// Files to read, whatever their name: certificates, certificate
     /// requests, public and private keys, JSON Web Keys, OpenSSH keys.
@@ -330,6 +388,16 @@ mod tests {
         assert_eq!(a.input, PathBuf::from("d"));
         assert_eq!(a.format, vec![Format::Cbom, Format::Md, Format::Json]);
         assert!(Cli::try_parse_from(["scoras-pqc", "report"]).is_err());
+    }
+
+    #[test]
+    fn ssh_defaults() {
+        let cli = Cli::try_parse_from(["scoras-pqc", "ssh", "a.example"]).unwrap();
+        let Command::Ssh(a) = cli.command else {
+            panic!("expected ssh")
+        };
+        assert_eq!((a.port, a.timeout), (22, 10));
+        assert_eq!(a.format, vec![Format::Md, Format::Json]);
     }
 
     #[test]
