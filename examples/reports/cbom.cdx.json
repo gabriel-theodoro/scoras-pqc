@@ -20,7 +20,7 @@
               {
                 "confidence": 0.9,
                 "technique": "other",
-                "value": "key or certificate read by a parser for its format"
+                "value": "key, certificate or server configuration read by a parser for its format"
               }
             ]
           }
@@ -240,7 +240,7 @@
               {
                 "confidence": 0.9,
                 "technique": "other",
-                "value": "key or certificate read by a parser for its format"
+                "value": "key, certificate or server configuration read by a parser for its format"
               }
             ]
           }
@@ -462,7 +462,7 @@
               {
                 "confidence": 0.9,
                 "technique": "other",
-                "value": "key or certificate read by a parser for its format"
+                "value": "key, certificate or server configuration read by a parser for its format"
               }
             ]
           }
@@ -520,7 +520,7 @@
         "value": "Pattern-based detection with false positives; not a certification or audit."
       }
     ],
-    "timestamp": "2026-12-31T05:24:07Z",
+    "timestamp": "2026-12-31T05:24:18Z",
     "tools": {
       "components": [
         {
@@ -538,7 +538,7 @@
       ]
     }
   },
-  "serialNumber": "urn:uuid:8c33600c-bdd0-8513-aa7e-4d25ecd8a2eb",
+  "serialNumber": "urn:uuid:881d38e6-e667-8c29-a91c-f3d097ec1773",
   "specVersion": "1.6",
   "version": 1
 }
