@@ -283,6 +283,17 @@ fn algorithms_carry_their_object_identifier() {
     assert_eq!(oid("ML-DSA-65"), "2.16.840.1.101.3.4.3.18");
     assert_eq!(oid("MD5"), "1.2.840.113549.2.5");
     assert_eq!(oid("X25519"), "1.3.101.110");
+    // A public-key algorithm has the identifier of its key type, whatever the
+    // primitive: ECDH and ECDSA share id-ecPublicKey (RFC 5480).
+    for a in &scoras_pqc::algorithms::catalog().algorithms {
+        let want = match a.name.as_str() {
+            "ECDH" | "ECDSA" => "1.2.840.10045.2.1",
+            "RSA" => "1.2.840.113549.1.1.1",
+            _ => continue,
+        };
+        assert_eq!(a.oid.as_deref(), Some(want), "{}", a.name);
+        assert!(a.parameter_oids.is_empty(), "{}", a.name);
+    }
     // A mode has no identifier of its own: the field is left out, not guessed.
     assert!(oid("ECB").is_null());
     // Protocol versions are not algorithms.
