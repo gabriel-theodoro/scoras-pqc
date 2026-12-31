@@ -18,8 +18,8 @@ These are non-negotiable (see [AGENTS.md](AGENTS.md) and
 
 - **Never write cryptography.** No new cipher, KEM, hash or signature. Use only
   audited libraries (rustls, aws-lc-rs, RustCrypto).
-- **`scan` is read-only and offline.** **`tls` is handshake-only**, to the hosts
-  given.
+- **`scan` is read-only and offline.** **`tls` is handshake-only**, and **`ssh`
+  reads only what the server offers**, both to the hosts given.
 - **No runtime dependency**: one binary, static on Linux (musl), with no Python
   and no system OpenSSL.
 - **Secrets are redacted** in every output.

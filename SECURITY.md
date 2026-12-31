@@ -50,6 +50,8 @@ In scope, for example:
   or opening a network connection;
 - `tls` sending application data, connecting to hosts it was not given, or
   accepting an invalid certificate as valid;
+- `ssh` sending anything but its identification line, or connecting to hosts it
+  was not given;
 - injection through reports (Markdown, HTML in Markdown, CSV formulas, SVG)
   from crafted file contents or host names;
 - crashes or excessive resource use triggered by crafted input files;
