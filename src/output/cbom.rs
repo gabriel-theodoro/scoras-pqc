@@ -631,8 +631,8 @@ fn components(findings: &[Finding], spec: CbomSpec) -> Vec<Value> {
 
 /// A certificate component and what it links to.
 struct CertLink {
-    /// Fingerprint of the finding the certificate comes from.
-    fingerprint: String,
+    /// Index of the finding the certificate comes from.
+    finding: usize,
     bom_ref: String,
     /// bom-ref of the algorithm component of its key.
     key_ref: Option<String>,
@@ -642,19 +642,22 @@ struct CertLink {
 struct Built {
     components: Vec<Value>,
     /// bom-ref of the algorithm component each finding contributed to, by
-    /// the finding's fingerprint.
-    algorithms: BTreeMap<String, String>,
+    /// the finding's index. A fingerprint is unique in one run only: two
+    /// projects can have the same one.
+    algorithms: BTreeMap<usize, String>,
     certificates: Vec<CertLink>,
 }
 
 fn build(findings: &[Finding], spec: CbomSpec) -> Built {
     type Key<'a> = (u8, &'static str, &'a str, Option<&'a str>);
     let mut assets: BTreeMap<Key<'_>, Asset<'_>> = BTreeMap::new();
-    let mut certificates: Vec<(&Finding, &Certificate, Option<Key<'_>>)> = Vec::new();
+    let mut keys: BTreeMap<usize, Key<'_>> = BTreeMap::new();
+    let mut certificates: Vec<(usize, &Finding, &Certificate)> = Vec::new();
     let mut material: Vec<&Finding> = Vec::new();
-    for f in findings.iter().filter(|f| f.file.is_some()) {
-        let Some(asset) = &f.asset else { continue };
-        let mut key = None;
+    for (i, f) in findings.iter().enumerate() {
+        let (Some(_), Some(asset)) = (&f.file, &f.asset) else {
+            continue;
+        };
         match (asset.primitive, asset.algorithm.as_deref()) {
             (Primitive::PrivateKey | Primitive::KeyMaterial, _) => material.push(f),
             (Primitive::Protocol, Some(name)) => {
@@ -672,7 +675,7 @@ fn build(findings: &[Finding], spec: CbomSpec) -> Built {
             (p, Some(name)) if primitive(name, p).is_some() => {
                 let parameter = asset.parameter.as_deref();
                 let k = (quantum_rank(f.quantum_status), p.as_str(), name, parameter);
-                key = Some(k);
+                keys.insert(i, k);
                 assets
                     .entry(k)
                     .or_insert_with(|| Asset {
@@ -689,7 +692,7 @@ fn build(findings: &[Finding], spec: CbomSpec) -> Built {
         if let Some(c) = &f.certificate
             && c.kind == CertificateKind::Certificate
         {
-            certificates.push((f, c, key));
+            certificates.push((i, f, c));
         }
     }
     let mut out: Vec<Value> = assets.values().map(|a| asset_component(a, spec)).collect();
@@ -699,31 +702,27 @@ fn build(findings: &[Finding], spec: CbomSpec) -> Built {
         .zip(&out)
         .map(|(k, c)| (*k, c["bom-ref"].as_str().unwrap_or_default().to_string()))
         .collect();
-    let mut algorithms = BTreeMap::new();
-    for (k, a) in &assets {
-        for f in &a.findings {
-            algorithms.insert(f.fingerprint.clone(), refs[k].clone());
-        }
-    }
+    let algorithms: BTreeMap<usize, String> =
+        keys.iter().map(|(i, k)| (*i, refs[k].clone())).collect();
     let first_certificate = out.len();
-    let mut links: Vec<(String, Option<String>)> = Vec::new();
-    for (f, c, key) in certificates {
-        let r = key.and_then(|k| refs.get(&k)).map(String::as_str);
-        out.push(certificate_component(f, c, r, spec));
-        links.push((f.fingerprint.clone(), r.map(str::to_string)));
+    let mut links: Vec<usize> = Vec::new();
+    for (i, f, c) in certificates {
+        let key = algorithms.get(&i).map(String::as_str);
+        out.push(certificate_component(f, c, key, spec));
+        links.push(i);
     }
     out.extend(material.into_iter().map(material_component));
     unique_refs(&mut out);
     let certificates = links
         .into_iter()
         .enumerate()
-        .map(|(i, (fingerprint, key_ref))| CertLink {
-            fingerprint,
-            bom_ref: out[first_certificate + i]["bom-ref"]
+        .map(|(n, finding)| CertLink {
+            finding,
+            bom_ref: out[first_certificate + n]["bom-ref"]
                 .as_str()
                 .unwrap_or_default()
                 .to_string(),
-            key_ref,
+            key_ref: algorithms.get(&finding).cloned(),
         })
         .collect();
     Built {
@@ -842,12 +841,17 @@ struct EndpointAssets<'a> {
 /// `cert` finding, the protocol, certificate, key and signature algorithm of
 /// every reachable `tls` endpoint, and the `dependencies` that tie them.
 pub fn report(m: &Merged, spec: CbomSpec) -> String {
-    let mut all: Vec<Finding> = m
-        .findings
-        .iter()
-        .filter(|f| f.file.is_some())
-        .cloned()
-        .collect();
+    // The CBOM lists assets: a finding that two inputs report with the same
+    // content (two runs of one target) is one occurrence of one asset.
+    let mut all: Vec<Finding> = Vec::new();
+    let mut seen: BTreeMap<&str, Vec<&Finding>> = BTreeMap::new();
+    for f in m.findings.iter().filter(|f| f.file.is_some()) {
+        let same = seen.entry(f.fingerprint.as_str()).or_default();
+        if !same.contains(&f) {
+            same.push(f);
+            all.push(f.clone());
+        }
+    }
 
     // Endpoint assets as findings, so one code path builds every component.
     let mut synthetic: Vec<Finding> = Vec::new();
@@ -890,9 +894,16 @@ pub fn report(m: &Merged, spec: CbomSpec) -> String {
         tags.push((kex, cert));
     }
     crate::fingerprint::assign(&mut synthetic);
-    all.extend(synthetic.iter().cloned());
-    let signatures: Vec<Finding> = all.iter().filter_map(signature_finding).collect();
-    all.extend(signatures);
+    let first_synthetic = all.len();
+    all.append(&mut synthetic);
+    // The signature of the certificate at each index, as a finding.
+    let mut signature_of: BTreeMap<usize, usize> = BTreeMap::new();
+    for i in 0..all.len() {
+        if let Some(f) = signature_finding(&all[i]) {
+            signature_of.insert(i, all.len());
+            all.push(f);
+        }
+    }
 
     let mut built = build(&all, spec);
 
@@ -900,9 +911,9 @@ pub fn report(m: &Merged, spec: CbomSpec) -> String {
     // its key and signature algorithm.
     let mut deps: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     for link in &built.certificates {
-        let sig = built
-            .algorithms
-            .get(&format!("{}#signature", link.fingerprint))
+        let sig = signature_of
+            .get(&link.finding)
+            .and_then(|i| built.algorithms.get(i))
             .cloned();
         if let Some(sig) = &sig
             && let Some(c) = built
@@ -918,10 +929,10 @@ pub fn report(m: &Merged, spec: CbomSpec) -> String {
     }
 
     // One protocol component per reachable endpoint.
-    let by_fp: BTreeMap<&str, &CertLink> = built
+    let certificate_of: BTreeMap<usize, &str> = built
         .certificates
         .iter()
-        .map(|l| (l.fingerprint.as_str(), l))
+        .map(|l| (l.finding, l.bom_ref.as_str()))
         .collect();
     let endpoints: Vec<EndpointAssets<'_>> = reachable
         .iter()
@@ -929,11 +940,11 @@ pub fn report(m: &Merged, spec: CbomSpec) -> String {
         .map(|(e, (kex, cert))| EndpointAssets {
             summary: e,
             key_exchange: kex
-                .and_then(|i| built.algorithms.get(&synthetic[i].fingerprint))
+                .and_then(|i| built.algorithms.get(&(first_synthetic + i)))
                 .cloned(),
             certificate: cert
-                .and_then(|i| by_fp.get(synthetic[i].fingerprint.as_str()))
-                .map(|l| l.bom_ref.clone()),
+                .and_then(|i| certificate_of.get(&(first_synthetic + i)))
+                .map(|r| r.to_string()),
         })
         .collect();
     let first_protocol = built.components.len();
@@ -1024,21 +1035,21 @@ fn endpoint_protocol(e: &HostSummary) -> Value {
     if !e.cipher_suite.is_empty() {
         pp.insert("cipherSuites".into(), json!([{ "name": e.cipher_suite }]));
     }
+    let seen = endpoint_finding(
+        &e.host,
+        e.port,
+        format!("{}, key exchange {}", e.tls_version, e.key_exchange),
+    );
+    let mut props = evidence_properties(&[&seen]);
+    props.push(property("category", e.category.as_str()));
+    props.push(property("hybrid", e.hybrid.to_string()));
     json!({
         "type": "cryptographic-asset",
         "bom-ref": format!("crypto/protocol/{}", slug(&format!("{} {} {}", e.tls_version, e.host, e.port))),
         "name": name,
         "cryptoProperties": { "assetType": "protocol", "protocolProperties": pp },
-        "evidence": { "occurrences": [{
-            "location": endpoint_location(&e.host, e.port),
-            "additionalContext": format!("{}, key exchange {}", e.tls_version, e.key_exchange),
-        }] },
-        "properties": [
-            property("confidence", "high"),
-            property("detection", "network"),
-            property("category", e.category.as_str()),
-            property("hybrid", e.hybrid.to_string()),
-        ],
+        "evidence": evidence(&[&seen]),
+        "properties": props,
     })
 }
 
@@ -1213,6 +1224,55 @@ mod tests {
         let methods = &c["evidence"]["identity"][0]["methods"];
         assert_eq!(methods[0]["confidence"], json!(0.3));
         assert_eq!(methods[1]["confidence"], json!(0.9));
+    }
+
+    /// Two projects can have a certificate at the same path, with the same
+    /// evidence and so the same fingerprint, that is not the same one.
+    #[test]
+    fn equal_fingerprints_do_not_mix_certificates() {
+        let certificate = |serial: &str, signature: &str| {
+            let mut f = rsa_finding(
+                "tls/server.crt",
+                Confidence::High,
+                Detection::Parsed,
+                Context::Production,
+            );
+            f.certificate = Some(Certificate {
+                kind: CertificateKind::Certificate,
+                format: "PEM".into(),
+                subject: Some(format!("CN={serial}.example.com")),
+                issuer: None,
+                serial_number: Some(serial.into()),
+                not_before: None,
+                not_after: None,
+                signature_algorithm: Some(signature.into()),
+            });
+            f
+        };
+        let merged = Merged {
+            inputs: Vec::new(),
+            skipped: Vec::new(),
+            generated_at: "2026-12-07T00:00:00Z".into(),
+            findings: vec![
+                certificate("01", "RSA-SHA256"),
+                certificate("02", "ECDSA-SHA256"),
+                certificate("02", "ECDSA-SHA256"),
+            ],
+            endpoints: Vec::new(),
+        };
+        let bom: Value = serde_json::from_str(&report(&merged, CbomSpec::V1_7)).unwrap();
+        let all = bom["components"].as_array().unwrap();
+        let signature_of = |name: &str| {
+            let of: Vec<&Value> = all.iter().filter(|c| c["name"] == name).collect();
+            assert_eq!(of.len(), 1, "{name}");
+            let r = &of[0]["cryptoProperties"]["certificateProperties"]["signatureAlgorithmRef"];
+            all.iter().find(|c| c["bom-ref"] == *r).unwrap()["name"].clone()
+        };
+        assert_eq!(
+            signature_of("CN=01.example.com"),
+            "RSA PKCS #1 v1.5 with SHA-256"
+        );
+        assert_eq!(signature_of("CN=02.example.com"), "ECDSA SHA-256");
     }
 
     #[test]

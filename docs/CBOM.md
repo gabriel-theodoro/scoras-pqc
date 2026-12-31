@@ -212,8 +212,11 @@ listed.
 `scoras-pqc report --in DIR` merges the JSON of earlier `scan`, `tls` and
 `cert` runs into one CBOM, `consolidated.cdx.json`, in 1.6 or 1.7. It reads
 only those files; it never scans or probes anything. The components of every
-`scan` and `cert` finding are built as above, from the findings in the JSON, so
-a certificate or algorithm found by two runs is one component.
+`scan` and `cert` finding are built as above, from the findings in the JSON. An
+algorithm found by several runs is one component. Findings with the same
+content (two runs of one target) are one occurrence, and a certificate or a key
+found that way is one component; `consolidated.json` still lists the finding
+once per run.
 
 What `report` adds:
 
@@ -222,7 +225,7 @@ What `report` adds:
 | `serialNumber` | `urn:uuid:` derived from the input files and their findings |
 | `metadata.timestamp` | The latest `generated_at` among the inputs, so the same directory gives the same file |
 | `metadata.properties` | `scoras-pqc:disclaimer` and `scoras-pqc:inputs`, the file names read |
-| `components` (protocol) | One per reachable `tls` endpoint: `bom-ref` `crypto/protocol/<version>-<host>-<port>`, `name` `TLS 1.3 host:port`, `protocolProperties` `type`, `version` and `cipherSuites` (the negotiated suite), one occurrence with `location` `tls://host:port`, and properties `scoras-pqc:confidence` `high`, `scoras-pqc:detection` `network`, `scoras-pqc:category` and `scoras-pqc:hybrid` |
+| `components` (protocol) | One per reachable `tls` endpoint: `bom-ref` `crypto/protocol/<version>-<host>-<port>`, `name` `TLS 1.3 host:port`, `protocolProperties` `type`, `version` and `cipherSuites` (the negotiated suite), `evidence` with one occurrence (`location` `tls://host:port`) and the [identity](#evidence-and-confidence) of a `network` detection, and properties `scoras-pqc:confidence` `high`, `scoras-pqc:detection` `network`, `scoras-pqc:category` and `scoras-pqc:hybrid` |
 | `components` (certificate, key and signature) | For each endpoint, the leaf certificate it presented (no subject or serial: the probe keeps neither), the algorithm component of its key and the algorithm component of its signature, in the same form as for a certificate read from a file. These carry the rule `tls-probe`, which stands for "read from the endpoint summary", not a catalog rule |
 | `certificateProperties.signatureAlgorithmRef` | The bom-ref of the certificate's signature algorithm component, for every certificate whose signature algorithm is in the algorithm catalog |
 | `dependencies` | The graph below |

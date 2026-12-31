@@ -347,6 +347,24 @@ fn dependencies_link_protocol_certificate_key_and_signature() {
     assert!(chain.contains(sig_ref));
     assert_eq!(by_ref(&bom, sig_ref)["name"], "ECDSA SHA-256");
 
+    // A protocol says how it was found, like every other component.
+    assert_eq!(
+        proto["evidence"]["identity"],
+        serde_json::json!([{
+            "field": "name",
+            "confidence": 0.9,
+            "methods": [{
+                "technique": "other",
+                "confidence": 0.9,
+                "value": "live TLS handshake",
+            }],
+        }])
+    );
+    assert_eq!(
+        proto["evidence"]["occurrences"][0]["location"],
+        "tls://example.com:443"
+    );
+
     // The second endpoint has its own protocol component and certificate.
     let other = named(&bom, "TLS 1.3 example.org:8443")["bom-ref"]
         .as_str()
@@ -583,6 +601,9 @@ fn unsupported_formats_are_a_usage_error() {
 #[test]
 fn the_newest_run_of_an_endpoint_wins() {
     let t = Inputs::new("newest");
+    assert_eq!(t.report(&[]).status.code(), Some(0));
+    let md = std::fs::read_to_string(t.out().join("consolidated.md")).unwrap();
+    assert!(!md.contains("measured them again"), "{md}");
     // The same endpoint measured earlier, as hybrid: the later file says
     // it is not, and the report follows it.
     let mut old: Value = serde_json::from_str(&tls_json()).unwrap();
@@ -605,6 +626,124 @@ fn the_newest_run_of_an_endpoint_wins() {
             .iter()
             .any(|c| c["name"] == "TLS 1.2 example.org:8443")
     );
+    // The report says that the older file lost its endpoints.
+    let v = read_json(&t.out().join("consolidated.json"));
+    let input = |name: &str| {
+        let all = v["inputs"].as_array().unwrap();
+        all.iter().find(|i| i["file"] == name).unwrap().clone()
+    };
+    assert_eq!(input("tls-old.json")["superseded_endpoints"], 3);
+    assert_eq!(input("tls-old.json")["findings"], 0);
+    assert!(input("tls.json").get("superseded_endpoints").is_none());
+    let md = std::fs::read_to_string(t.out().join("consolidated.md")).unwrap();
+    assert!(
+        md.contains("3 endpoint(s) of `tls-old.json` are not in this report"),
+        "{md}"
+    );
+}
+
+/// `scan` run from inside `dir` with the default root, as `root: "."`.
+fn scan_from_inside(dir: &Path, to: &Path) {
+    let out = dir.with_extension("out");
+    let o = Command::new(BIN)
+        .args(["scan", "-q", "--format", "json", "--out"])
+        .arg(&out)
+        .current_dir(dir)
+        .env("LANG", "C")
+        .output()
+        .unwrap();
+    assert_eq!(o.status.code(), Some(0), "{}", stderr(&o));
+    std::fs::copy(out.join("findings.json"), to).unwrap();
+}
+
+/// Two projects, each scanned from inside its own directory.
+fn two_projects(name: &str, a: &[(&str, &str)], b: &[(&str, &str)]) -> (PathBuf, Output) {
+    let root = temp(name);
+    let input = root.join("in");
+    std::fs::create_dir_all(&input).unwrap();
+    for (project, files) in [("app-a", a), ("app-b", b)] {
+        let dir = root.join(project);
+        std::fs::create_dir_all(&dir).unwrap();
+        for (file, body) in files {
+            std::fs::write(dir.join(file), body).unwrap();
+        }
+        scan_from_inside(&dir, &input.join(format!("{project}.json")));
+    }
+    let o = run(&[
+        "report",
+        "--in",
+        input.to_str().unwrap(),
+        "--out",
+        root.join("out").to_str().unwrap(),
+    ]);
+    assert_eq!(o.status.code(), Some(0), "{}", stderr(&o));
+    (root, o)
+}
+
+const RSA_LINE: &str = "k = rsa.generate_private_key(public_exponent=65537, key_size=2048)\n";
+
+#[test]
+fn two_projects_with_the_default_root_both_count() {
+    let (root, o) = two_projects(
+        "default-root",
+        &[("a.py", RSA_LINE)],
+        &[(
+            "b.py",
+            "password_hash = hashlib.md5(password).hexdigest()\n",
+        )],
+    );
+    let v = read_json(&root.join("out/consolidated.json"));
+    assert_eq!(v["skipped"].as_array().unwrap().len(), 0);
+    for (n, file) in ["app-a.json", "app-b.json"].iter().enumerate() {
+        assert_eq!(v["inputs"][n]["file"], *file);
+        assert_eq!(v["inputs"][n]["root"], ".");
+        assert_eq!(v["inputs"][n]["findings"], 1, "{file}");
+    }
+    let found: BTreeSet<&str> = v["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|f| f["file"].as_str().unwrap())
+        .collect();
+    assert_eq!(found, BTreeSet::from(["a.py", "b.py"]));
+    let bom = read_json(&root.join("out/consolidated.cdx.json"));
+    let names: BTreeSet<&str> = components(&bom)
+        .iter()
+        .map(|c| c["name"].as_str().unwrap())
+        .collect();
+    assert!(names.contains("RSA") && names.contains("MD5"), "{names:?}");
+    // The shared root is pointed out in the report and on the terminal.
+    let note = "`app-a.json`, `app-b.json` have the same root, `.`";
+    let md = std::fs::read_to_string(root.join("out/consolidated.md")).unwrap();
+    assert!(md.contains(note), "{md}");
+    let stdout = String::from_utf8_lossy(&o.stdout).into_owned();
+    assert!(stdout.contains(note), "{stdout}");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn the_same_finding_in_two_inputs_is_one_occurrence_in_the_cbom() {
+    let cert = std::fs::read_to_string(
+        manifest().join("tests/fixtures/rules/classical-certificate/positive.yaml"),
+    )
+    .unwrap();
+    let files = [("a.py", RSA_LINE), ("tls.yaml", cert.as_str())];
+    let (root, _) = two_projects("same-finding", &files, &files);
+    let v = read_json(&root.join("out/consolidated.json"));
+    let one = v["inputs"][0]["findings"].as_u64().unwrap();
+    assert!(one >= 2);
+    // The report counts what each input found.
+    assert_eq!(v["summary"]["findings"], 2 * one);
+    // The inventory has each asset, and each place, once.
+    let bom = read_json(&root.join("out/consolidated.cdx.json"));
+    let certificates = components(&bom)
+        .iter()
+        .filter(|c| c["cryptoProperties"]["assetType"] == "certificate")
+        .count();
+    assert_eq!(certificates, 1);
+    let rsa = named(&bom, "RSA");
+    assert_eq!(rsa["evidence"]["occurrences"].as_array().unwrap().len(), 1);
+    let _ = std::fs::remove_dir_all(&root);
 }
 
 // ----- official schemas ---------------------------------------------------

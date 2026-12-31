@@ -27,6 +27,9 @@ is removed or its meaning changes.
   the algorithm of its key and of its signature (`signatureAlgorithmRef`).
   `report` only reads the files the earlier runs wrote, opens no connection and
   gives the same bytes for the same directory. `schema_version` stays 1.
+  Every `scan` and `cert` file counts, and the report names the files that
+  record the same `root`; for an endpoint measured more than once, the latest
+  measurement counts and the report says how many were replaced.
 
 ## [0.3.1] - 2026-12-31
 

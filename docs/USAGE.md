@@ -343,10 +343,16 @@ scoras-pqc report --in results --out report --format cbom,md,json
   report (a CBOM, a baseline, a previous `consolidated.json`) is skipped and
   listed in the report; a file that is not valid JSON, or has another
   `schema_version`, stops the command with exit code `2`, naming the file.
-- Two scan files with the same `root` describe the same tree: the later one
-  (by `generated_at`) counts. For an endpoint measured in several `tls` files,
-  the latest measurement counts. Paths stay relative to the root of the run
-  that found them.
+- Every `scan` and `cert` file counts. The `root` in it is what was typed (`.`
+  by default), so it does not tell a second run on one target from a run on
+  another target. When files share a `root`, the terminal and the Markdown
+  report name them: if they are runs of one target, keep only the latest file,
+  or its findings are counted once per run.
+- For an endpoint (host and port) measured in several `tls` files, the latest
+  measurement counts. The reports say how many endpoints of a file were
+  replaced by a later one.
+- Paths stay relative to the root of the run that found them, and a finding
+  does not say which file it came from.
 - The reports are a function of the files: the time they carry is the latest
   `generated_at` among the inputs, so the same directory gives the same bytes.
 - Files written: `consolidated.cdx.json`, `consolidated.md`,

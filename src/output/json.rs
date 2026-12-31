@@ -234,10 +234,14 @@ pub fn scan(r: &ScanReport<'_>) -> String {
 struct ReportInputJson<'a> {
     file: &'a str,
     kind: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    root: Option<&'a str>,
     generated_at: &'a str,
     findings: usize,
     #[serde(skip_serializing_if = "is_zero")]
     endpoints: usize,
+    #[serde(skip_serializing_if = "is_zero")]
+    superseded_endpoints: usize,
 }
 
 fn is_zero(n: &usize) -> bool {
@@ -289,9 +293,11 @@ pub fn report(m: &crate::report::Merged) -> String {
             .map(|i| ReportInputJson {
                 file: &i.file,
                 kind: i.kind.as_str(),
+                root: i.root.as_deref(),
                 generated_at: &i.generated_at,
                 findings: i.findings,
                 endpoints: i.endpoints,
+                superseded_endpoints: i.superseded_endpoints,
             })
             .collect(),
         skipped: m

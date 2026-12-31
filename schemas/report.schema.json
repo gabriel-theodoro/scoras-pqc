@@ -33,6 +33,10 @@
               "tls"
             ]
           },
+          "root": {
+            "type": "string",
+            "description": "For `scan` and `cert`: the root the run recorded, as typed. Inputs with the same root may describe different targets, so all of them count."
+          },
           "generated_at": {
             "type": "string"
           },
@@ -43,6 +47,11 @@
           "endpoints": {
             "type": "integer",
             "minimum": 0
+          },
+          "superseded_endpoints": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "For `tls`: endpoints of the file left out because a later input measured them again. Omitted when there is none."
           }
         },
         "required": [
@@ -55,7 +64,7 @@
     },
     "skipped": {
       "type": "array",
-      "description": "`.json` files in the directory that are not inputs (a CBOM, a baseline, a previous report) or that a later run superseded.",
+      "description": "`.json` files in the directory that are not inputs (a CBOM, a baseline, a previous report).",
       "items": {
         "type": "object",
         "properties": {
