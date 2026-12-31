@@ -41,6 +41,8 @@ pub fn primitive(name: &str, p: Primitive) -> Option<&'static str> {
             | "SecP256r1MLKEM768"
             | "SecP384r1MLKEM1024"
             | "mlkem768x25519-sha256"
+            | "mlkem768nistp256-sha256"
+            | "mlkem1024nistp384-sha384"
             | "sntrup761x25519-sha512" => "kem",
             _ => return None,
         },
@@ -123,8 +125,14 @@ fn nist_level(
         ("SHA-256" | "SHA3-256", _) => 2,
         ("SHA-384" | "SHA3-384", _) => 4,
         // Hybrids: the category of their ML-KEM component.
-        ("X25519MLKEM768" | "SecP256r1MLKEM768" | "mlkem768x25519-sha256", _) => 3,
-        ("SecP384r1MLKEM1024", _) => 5,
+        (
+            "X25519MLKEM768"
+            | "SecP256r1MLKEM768"
+            | "mlkem768x25519-sha256"
+            | "mlkem768nistp256-sha256",
+            _,
+        ) => 3,
+        ("SecP384r1MLKEM1024" | "mlkem1024nistp384-sha384", _) => 5,
         _ => 0,
     };
     (lv > 0).then_some(lv)

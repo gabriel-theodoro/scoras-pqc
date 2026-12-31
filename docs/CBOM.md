@@ -136,7 +136,7 @@ the hash in `PSS with SHA-256` is not written as the padding.
 | ECDH | `key-agree` | `ECDH` |
 | X25519, X448 | `key-agree` | `ECDH` |
 | DH | `key-agree` | `FFDH` |
-| X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024, mlkem768x25519-sha256, sntrup761x25519-sha512 | `kem` | none |
+| X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024, mlkem768x25519-sha256, mlkem768nistp256-sha256, mlkem1024nistp384-sha384, sntrup761x25519-sha512 | `kem` | none |
 | ML-KEM | `kem` | `ML-KEM` |
 | HQC | `kem` | none |
 | ECDSA | `signature` | `ECDSA` |

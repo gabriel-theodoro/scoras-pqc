@@ -17,6 +17,8 @@ The algorithms Scoras PQC recognizes and how it classifies them. When the text a
 | SecP256r1MLKEM768 | hybrid | acceptable | – | – |
 | SecP384r1MLKEM1024 | hybrid | acceptable | – | – |
 | mlkem768x25519-sha256 | hybrid | acceptable | – | – |
+| mlkem768nistp256-sha256 | hybrid | acceptable | – | – |
+| mlkem1024nistp384-sha384 | hybrid | acceptable | – | – |
 | sntrup761x25519-sha512 | hybrid | acceptable | – | – |
 | ML-KEM | safe | acceptable | – | – |
 | HQC | safe | – | – | – |
@@ -29,7 +31,9 @@ The algorithms Scoras PQC recognizes and how it classifies them. When the text a
 - **X25519MLKEM768**. Not in the CycloneDX registry: Combination of two algorithms; the registry lists the components, not the combination. Sources: [RFC 10024](https://datatracker.ietf.org/doc/html/rfc10024), [FIPS 203](https://csrc.nist.gov/pubs/fips/203/final), [RFC 7748](https://datatracker.ietf.org/doc/html/rfc7748).
 - **SecP256r1MLKEM768**. Not in the CycloneDX registry: Combination of two algorithms; the registry lists the components, not the combination. Sources: [RFC 10024](https://datatracker.ietf.org/doc/html/rfc10024), [FIPS 203](https://csrc.nist.gov/pubs/fips/203/final).
 - **SecP384r1MLKEM1024**. Not in the CycloneDX registry: Combination of two algorithms; the registry lists the components, not the combination. Sources: [RFC 10024](https://datatracker.ietf.org/doc/html/rfc10024), [FIPS 203](https://csrc.nist.gov/pubs/fips/203/final).
-- **mlkem768x25519-sha256**. Not in the CycloneDX registry: Combination of two algorithms; the registry lists the components, not the combination. SSH key exchange that combines ML-KEM-768 with X25519. Sources: [FIPS 203](https://csrc.nist.gov/pubs/fips/203/final), [RFC 7748](https://datatracker.ietf.org/doc/html/rfc7748).
+- **mlkem768x25519-sha256**. Not in the CycloneDX registry: Combination of two algorithms; the registry lists the components, not the combination. SSH key exchange that combines ML-KEM-768 with X25519. Sources: [RFC 10042](https://www.rfc-editor.org/rfc/rfc10042.html), [FIPS 203](https://csrc.nist.gov/pubs/fips/203/final), [RFC 7748](https://datatracker.ietf.org/doc/html/rfc7748).
+- **mlkem768nistp256-sha256**. Not in the CycloneDX registry: Combination of two algorithms; the registry lists the components, not the combination. SSH key exchange that combines ML-KEM-768 with ECDH on P-256. Sources: [RFC 10042](https://www.rfc-editor.org/rfc/rfc10042.html), [FIPS 203](https://csrc.nist.gov/pubs/fips/203/final).
+- **mlkem1024nistp384-sha384**. Not in the CycloneDX registry: Combination of two algorithms; the registry lists the components, not the combination. SSH key exchange that combines ML-KEM-1024 with ECDH on P-384. Sources: [RFC 10042](https://www.rfc-editor.org/rfc/rfc10042.html), [FIPS 203](https://csrc.nist.gov/pubs/fips/203/final).
 - **sntrup761x25519-sha512**. Also matches: `sntrup761x25519-sha512@openssh.com`. Not in the CycloneDX registry: Combination of two algorithms; the registry lists the components, not the combination. SSH key exchange that combines Streamlined NTRU Prime with X25519. Its post-quantum part is not a NIST standard; mlkem768x25519-sha256 uses ML-KEM (FIPS 203). Sources: [RFC 7748](https://datatracker.ietf.org/doc/html/rfc7748).
 - **ML-KEM**. Variants: `ML-KEM-512`, `ML-KEM-768`, `ML-KEM-1024`. CycloneDX registry family: `ML-KEM`. OID: `2.16.840.1.101.3.4.4.3` (ML-KEM-1024), `2.16.840.1.101.3.4.4.1` (ML-KEM-512), `2.16.840.1.101.3.4.4.2` (ML-KEM-768). Sources: [FIPS 203](https://csrc.nist.gov/pubs/fips/203/final).
 - **HQC**. Variants: `HQC-128`, `HQC-192`, `HQC-256`. Not in the CycloneDX registry: Not listed in cryptography-defs.json (CycloneDX 1.7.2); NIST selected it in 2025 and the standard is in development. Selected by NIST in 2025 as a second post-quantum KEM, as a backup to ML-KEM; its standard (FIPS 207) was not final when consulted, so it is not yet approved. Sources: [NIST Selects HQC as Fifth Algorithm for Post-Quantum Encryption (2025-03-11)](https://www.nist.gov/news-events/news/2025/03/nist-selects-hqc-fifth-algorithm-post-quantum-encryption), [NIST IR 8547](https://csrc.nist.gov/pubs/ir/8547/final).
@@ -140,6 +144,7 @@ The algorithms Scoras PQC recognizes and how it classifies them. When the text a
 | [NIST Selects HQC as Fifth Algorithm for Post-Quantum Encryption (2025-03-11)](https://www.nist.gov/news-events/news/2025/03/nist-selects-hqc-fifth-algorithm-post-quantum-encryption) | 2026-12-07 |
 | [NIST Post-Quantum Cryptography Standardization (project page; FIPS 206 for FN-DSA in development)](https://csrc.nist.gov/projects/post-quantum-cryptography/post-quantum-cryptography-standardization) | 2026-12-07 |
 | [RFC 10024, Post-Quantum Traditional (PQ/T) Hybrid Key Agreement Mechanisms for TLS 1.3](https://datatracker.ietf.org/doc/html/rfc10024) | 2026-12-06 |
+| [RFC 10042, Post-Quantum/Traditional Hybrid Key Exchange with the Module-Lattice-Based Key-Encapsulation Mechanism for Use in SSH](https://www.rfc-editor.org/rfc/rfc10042.html) | 2026-12-31 |
 | [RFC 6150, MD4 to Historic Status](https://www.rfc-editor.org/rfc/rfc6150.html) | 2026-12-06 |
 | [RFC 6151, Updated Security Considerations for the MD5 Message-Digest and the HMAC-MD5 Algorithms](https://datatracker.ietf.org/doc/html/rfc6151) | 2026-12-06 |
 | [RFC 7465, Prohibiting RC4 Cipher Suites](https://www.rfc-editor.org/rfc/rfc7465.html) | 2026-12-06 |

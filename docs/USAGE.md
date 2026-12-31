@@ -298,7 +298,8 @@ signalling names `ext-info-*` and `kex-strict-*` are not algorithms and are
 left out of the key exchange list.
 
 Rules: `ssh-hybrid-kex` (info) when the list holds a hybrid method,
-`mlkem768x25519-sha256` (RFC 10042) or `sntrup761x25519-sha512` (RFC 9941;
+`mlkem768x25519-sha256`, `mlkem768nistp256-sha256` or
+`mlkem1024nistp384-sha384` (RFC 10042), or `sntrup761x25519-sha512` (RFC 9941;
 the earlier name `sntrup761x25519-sha512@openssh.com` is the same method);
 `ssh-no-hybrid-kex` (high) when it holds none; `ssh-unreachable` (info) when
 no list could be read. This reports what the server **offers**: whether a

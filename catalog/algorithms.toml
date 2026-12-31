@@ -168,6 +168,11 @@ title = "RFC 10024, Post-Quantum Traditional (PQ/T) Hybrid Key Agreement Mechani
 url = "https://datatracker.ietf.org/doc/html/rfc10024"
 consulted = "2026-12-06"
 
+[sources.rfc10042]
+title = "RFC 10042, Post-Quantum/Traditional Hybrid Key Exchange with the Module-Lattice-Based Key-Encapsulation Mechanism for Use in SSH"
+url = "https://www.rfc-editor.org/rfc/rfc10042.html"
+consulted = "2026-12-31"
+
 # ---------------------------------------------------------------- deadlines
 
 # NIST IR 8547 (final), Tables 2 and 4: quantum-vulnerable public-key
@@ -293,8 +298,26 @@ primitive = "key-establishment"
 unregistered = { en = "Combination of two algorithms; the registry lists the components, not the combination.", pt = "Combinação de dois algoritmos; o registro lista os componentes, não a combinação." }
 quantum = "hybrid"
 classical = "acceptable"
-sources = ["fips203", "rfc7748"]
+sources = ["rfc10042", "fips203", "rfc7748"]
 note = { en = "SSH key exchange that combines ML-KEM-768 with X25519.", pt = "Troca de chaves do SSH que combina ML-KEM-768 com X25519." }
+
+[[algorithm]]
+name = "mlkem768nistp256-sha256"
+primitive = "key-establishment"
+unregistered = { en = "Combination of two algorithms; the registry lists the components, not the combination.", pt = "Combinação de dois algoritmos; o registro lista os componentes, não a combinação." }
+quantum = "hybrid"
+classical = "acceptable"
+sources = ["rfc10042", "fips203"]
+note = { en = "SSH key exchange that combines ML-KEM-768 with ECDH on P-256.", pt = "Troca de chaves do SSH que combina ML-KEM-768 com ECDH na P-256." }
+
+[[algorithm]]
+name = "mlkem1024nistp384-sha384"
+primitive = "key-establishment"
+unregistered = { en = "Combination of two algorithms; the registry lists the components, not the combination.", pt = "Combinação de dois algoritmos; o registro lista os componentes, não a combinação." }
+quantum = "hybrid"
+classical = "acceptable"
+sources = ["rfc10042", "fips203"]
+note = { en = "SSH key exchange that combines ML-KEM-1024 with ECDH on P-384.", pt = "Troca de chaves do SSH que combina ML-KEM-1024 com ECDH na P-384." }
 
 [[algorithm]]
 name = "sntrup761x25519-sha512"

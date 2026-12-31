@@ -55,7 +55,7 @@ static PQC_LIBRARY_OR_GROUP: LazyLock<Regex> = LazyLock::new(|| {
         r"|\b(?:MLKEM(?:512|768|1024)|MLDSA(?:44|65|87))\.(?:PrivateKey|PublicKey|EncapsulationResult)\b",
         r#"|OpenSSL::PKey\.generate_key\s*\(\s*["'](?:ML[-_]?KEM|ML[-_]?DSA|SLH[-_]?DSA)"#,
         r"|(?i:\bopenssl\s+(?:genpkey|pkeyutl|req)\b[^\n]*(?:ML[-_]?KEM|ML[-_]?DSA|SLH[-_]?DSA|mlkem|mldsa|slhdsa))",
-        r"|(?i:X25519MLKEM768|SecP256r1MLKEM768|SecP384r1MLKEM1024|X25519Kyber768|SecP256r1Kyber768|mlkem768x25519|sntrup761x25519)",
+        r"|(?i:X25519MLKEM768|SecP256r1MLKEM768|SecP384r1MLKEM1024|X25519Kyber768|SecP256r1Kyber768|mlkem768(?:x25519|nistp256)|mlkem1024nistp384|sntrup761x25519)",
         r"|\b(?:kx_group|named_?groups|CurvePreferences|ssl_ecdh_curve|SSL_CTX_set1_groups_list|setNamedGroups|ecdhCurve|ecdh_curves|kex_algs|KeyExchanges|KexAlgorithms)\b)",
     ))
     .expect("valid pattern")
