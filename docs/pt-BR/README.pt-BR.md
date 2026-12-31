@@ -12,7 +12,7 @@
 **Inventário criptográfico e prontidão pós-quântica** para código-fonte,
 arquivos de configuração e endpoints TLS em produção.<br>
 Um único binário Rust, sem Python nem OpenSSL para instalar; estático no Linux (musl).<br>
-Só leitura: o `scan` e o `cert` funcionam offline, e o `tls` se conecta apenas aos hosts informados.<br>
+Só leitura: o `scan` e o `cert` funcionam offline, e o `tls` e o `ssh` se conectam apenas aos hosts informados.<br>
 Alinhado ao NIST FIPS 203, 204, 205 e IR 8547.
 
 [English](../../README.md) ·
@@ -76,8 +76,8 @@ achado vem com prioridade de migração, recomendação e a referência do NIST.
 |---|---|
 | **Só leitura** | O `scan` e o `cert` nunca alteram, movem ou apagam os arquivos que leem. |
 | **Offline** | O `scan` e o `cert` nunca abrem conexão de rede. O CI comprova isso a cada mudança: um trace de chamadas de sistema não mostra nenhum socket de rede, e uma execução num namespace de rede sem interfaces dá os mesmos achados. |
-| **Só handshake** | O `tls` conecta apenas aos hosts informados, completa o handshake e não envia dados de aplicação. |
-| **Sem telemetria** | Nenhum comando relata uso, procura atualizações ou contata qualquer servidor além dos alvos que você passar ao `tls`. |
+| **Só handshake** | O `tls` conecta apenas aos hosts informados, completa o handshake e não envia dados de aplicação. O `ssh` conecta apenas aos hosts informados, envia a linha de identificação, lê os algoritmos que o servidor oferece e fecha a conexão: sem troca de chaves e sem autenticação. |
+| **Sem telemetria** | Nenhum comando relata uso, procura atualizações ou contata qualquer servidor além dos alvos que você passar ao `tls` e ao `ssh`. |
 | **Segredos ocultados** | Os relatórios mostram arquivo e linha de um segredo, não o valor. O valor que uma regra reconhece é sempre removido, e também outros valores entre aspas com aparência de senha ou de chave gerada. Um segredo sem essa aparência ainda pode aparecer na linha de outro achado; por isso, trate os relatórios como sensíveis. |
 | **Nenhuma criptografia escrita** | Usa bibliotecas auditadas: rustls com o provedor aws-lc-rs. |
 | **Um binário** | Sem Python, sem OpenSSL, sem runtime para instalar. O build estático `musl` roda em qualquer distribuição Linux. |
@@ -94,6 +94,9 @@ scoras-pqc scan --root . --out relatorio --lang pt
 
 # Testar a troca de chaves híbrida X25519MLKEM768 em endpoints TLS (só handshake)
 scoras-pqc tls example.com api.example.com:8443 --out relatorio --lang pt
+
+# Ler os algoritmos de troca de chaves que servidores SSH oferecem (sem troca de chaves nem autenticação)
+scoras-pqc ssh bastion.example.com --out relatorio --lang pt
 
 # Descrever arquivos de certificado e de chave: algoritmo, tamanho, assinatura, emissor, validade
 scoras-pqc cert server.crt jwks.json --lang pt
@@ -184,6 +187,8 @@ Detalhes, datas e o mapa regra a regra: [NIST.md](../NIST.md) (em inglês).
 | `scan` | `cbom.cdx.json` | Inventário criptográfico CycloneDX 1.6 ou 1.7 (`--format cbom`, [mapeamento](../CBOM.md)) |
 | `tls` | `tls-report.md`, `tls.json`, `tls-measurements.csv` | Relatório, automação ([esquema](../../schemas/tls.schema.json)), planilhas |
 | `tls` | `readiness.svg` | Gráfico de prontidão por categoria |
+| `ssh` | `ssh-report.md`, `ssh.json`, `ssh-endpoints.csv` | Relatório, automação ([esquema](../../schemas/ssh.schema.json)), planilhas |
+| `ssh` | `ssh.cdx.json` | Inventário criptográfico CycloneDX (`--format cbom`) |
 
 ## Uso com agentes de IA
 

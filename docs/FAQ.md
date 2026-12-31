@@ -40,8 +40,8 @@ configuration and Dockerfiles. See [USAGE.md](USAGE.md#what-is-scanned).
 
 ### Does it need Python, OpenSSL or internet access?
 
-No. It is one binary. `scan` is fully offline; `tls` connects only to the hosts
-you name.
+No. It is one binary. `scan` is fully offline; `tls` and `ssh` connect only to
+the hosts you name.
 
 ## Results
 

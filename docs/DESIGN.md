@@ -13,7 +13,10 @@ does not do. For the implementation (pipelines, modules, data model) see
    hybrid TLS probe is embedded via rustls + aws-lc-rs, with AWS-LC always built
    from vendored source. A `musl` build runs on every Linux distribution.
 3. **`scan` is read-only and offline.** It never changes files and never touches
-   the network. Only `tls` and `ssh` connect, to the hosts given on the command line: `tls` handshake only, `ssh` banner and key exchange offer only.
+   the network. Only `tls` and `ssh` connect, and only to the hosts the user
+   passes to the command, as arguments or in a file named by `--hosts`, never to
+   hosts taken from the project's files. `tls` does the handshake only; `ssh`
+   reads the banner and the key exchange offer only.
 4. **Honest method.** Every report states that detection is pattern-based, with
    false positives, and that it is not a certification or an audit.
 5. **Secrets redacted.** Reports show file and line, never the secret value.

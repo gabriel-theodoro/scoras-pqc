@@ -29,8 +29,8 @@ flowchart LR
     S -->|exit code 0 / 1 / 2 / 3| U
 ```
 
-`scan` reads files and never touches the network; `tls` touches only the
-endpoints it is given. The only thing either command writes is the report
+`scan` reads files and never touches the network; `tls` and `ssh` touch only the
+endpoints they are given. The only thing any of them writes is the report
 directory.
 
 ## Module map

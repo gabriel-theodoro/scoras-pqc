@@ -12,7 +12,7 @@
 **Cryptographic inventory and post-quantum readiness** for source code,
 configuration files and live TLS endpoints.<br>
 One Rust binary, with no Python or OpenSSL to install; static on Linux (musl).<br>
-Read-only: `scan` and `cert` work offline, and `tls` connects only to the hosts you give it.<br>
+Read-only: `scan` and `cert` work offline, and `tls` and `ssh` connect only to the hosts you give them.<br>
 Aligned with NIST FIPS 203, 204, 205 and IR 8547.
 
 [![CI](https://github.com/scoras-labs/scoras-pqc/actions/workflows/ci.yml/badge.svg)](https://github.com/scoras-labs/scoras-pqc/actions/workflows/ci.yml)
@@ -76,8 +76,8 @@ It is a scanner, not a cryptographic library: it never implements, changes or
 |---|---|
 | **Read-only** | `scan` and `cert` never modify, move or delete a file they read. |
 | **Offline** | `scan` and `cert` never open a network connection. CI proves it on every change: a syscall trace shows no network socket, and a run in a network namespace with no interfaces gives the same findings. |
-| **Handshake only** | `tls` connects only to the hosts you give it, completes the TLS handshake and sends no application data. |
-| **No telemetry** | No command reports usage, checks for updates or contacts any server other than the `tls` targets you name. |
+| **Handshake only** | `tls` connects only to the hosts you give it, completes the TLS handshake and sends no application data. `ssh` connects only to the hosts you give it, sends its identification line, reads the algorithms the server offers and closes: no key exchange, no authentication. |
+| **No telemetry** | No command reports usage, checks for updates or contacts any server other than the `tls` and `ssh` targets you name. |
 | **Secrets redacted** | Reports show the file and line of a secret, not its value. A value that a rule recognizes is always dropped, and so are other quoted values that look like a password or a generated key. A secret that looks like neither can still appear on the line of another finding, so treat reports as sensitive. |
 | **No cryptography written** | Built on audited libraries: rustls with the aws-lc-rs provider. No primitive is implemented here. |
 | **One binary** | No Python, no OpenSSL, no runtime to install. Static `musl` builds run on any Linux distribution. |
@@ -94,6 +94,9 @@ scoras-pqc scan --root . --out report
 
 # Probe TLS endpoints for the hybrid key exchange X25519MLKEM768 (handshake only)
 scoras-pqc tls example.com example.org:8443 --out report
+
+# Read the key exchange algorithms SSH servers offer (no key exchange, no authentication)
+scoras-pqc ssh bastion.example.com --out report
 
 # Describe certificate and key files: algorithm, size, signature, issuer, validity
 scoras-pqc cert server.crt jwks.json
@@ -338,7 +341,7 @@ repository, files that
 |---|---|
 | [INSTALL](docs/INSTALL.md) | Prebuilt binaries, building from source on Linux, macOS and Windows |
 | [USAGE](docs/USAGE.md) | Every command and flag, `.pqcignore`, `.scoras-pqc.toml`, output files, CI recipes |
-| [RULES](docs/RULES.md) | All 27 rules with severity, CWE, remediation and references |
+| [RULES](docs/RULES.md) | All 30 rules with severity, CWE, remediation and references |
 | [ALGORITHMS](docs/ALGORITHMS.md) | The algorithm catalog: aliases (JOSE included), quantum and classical status, replacements, deadlines and sources |
 | [ACCURACY](docs/ACCURACY.md) | Precision and recall on the labelled corpus, by rule and language, and every line the scanner gets wrong there |
 | [NIST](docs/NIST.md) | Standards, timelines and how each rule maps to them |
