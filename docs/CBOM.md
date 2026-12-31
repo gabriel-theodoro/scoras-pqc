@@ -73,7 +73,7 @@ the Markdown, JSON and CSV reports (see [USAGE.md](USAGE.md#confidence)):
 | `pattern` | `source-code-analysis` | text pattern in source or configuration |
 | `ast` | `source-code-analysis` | call to a known cryptographic API resolved from the syntax tree |
 | `parsed` | `other` | key, certificate or server configuration read by a parser for its format |
-| `network` | `other` | live TLS handshake |
+| `network` | `other` | live TLS handshake (for `ssh`, see [below](#ssh)) |
 
 CycloneDX asks for a confidence between 0 and 1. Scoras PQC fills it with a
 **fixed ordinal mapping** of its three levels:
@@ -292,7 +292,10 @@ Those algorithm components are the same as for `scan` (catalog name, quantum
 and classical status, replacement, `nistQuantumSecurityLevel`), with the
 endpoint and the name as the server sent it in `evidence.occurrences`.
 Names the catalog does not know are left out of the BOM and stay in
-`ssh.json`. The protocol component carries `scoras-pqc:endpoint`,
+`ssh.json`. Every component has the [identity](#evidence-and-confidence) of a
+`network` detection with confidence `high`; its `methods[].value` is "algorithm
+lists of a live SSH server (SSH_MSG_KEXINIT)". The protocol component carries
+`scoras-pqc:endpoint`,
 `scoras-pqc:hybrid-kex-offered` (what the server offers, not what a client
 negotiates), `scoras-pqc:preferred-kex`, `scoras-pqc:software` and
 `scoras-pqc:rules`. Unreachable endpoints have no component.

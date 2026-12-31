@@ -286,6 +286,24 @@ fn evidence(findings: &[&Finding]) -> Value {
     }
 }
 
+/// `evidence` of an asset that a live server announced, not of a finding:
+/// one identity by one method, with the confidence of a measurement.
+fn announced(method: &str, occurrences: Vec<Value>) -> Value {
+    let confidence = ordinal_confidence(Confidence::High);
+    json!({
+        "identity": [{
+            "field": "name",
+            "confidence": confidence,
+            "methods": [{
+                "technique": technique(Detection::Network),
+                "confidence": confidence,
+                "value": method,
+            }],
+        }],
+        "occurrences": occurrences,
+    })
+}
+
 fn joined<'a>(items: impl Iterator<Item = &'a str>) -> String {
     items
         .collect::<BTreeSet<_>>()
