@@ -486,6 +486,19 @@ async fn command_writes_every_format() {
         protocols[0]["cryptoProperties"]["protocolProperties"]["version"],
         "2.0"
     );
+    // Every component says how it was found.
+    for c in comps {
+        let identity = &c["evidence"]["identity"][0];
+        assert_eq!(identity["confidence"], 0.9, "{c}");
+        let method = identity["methods"][0]["value"].as_str().unwrap();
+        assert!(method.contains("live SSH server"), "{method}");
+        let props = c["properties"].as_array().unwrap();
+        assert!(
+            props
+                .iter()
+                .any(|p| p["name"] == "scoras-pqc:detection" && p["value"] == "network")
+        );
+    }
 
     // --fail-on counts the classic server's high finding.
     let o = tokio::task::spawn_blocking({

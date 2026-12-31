@@ -11,12 +11,23 @@ use std::collections::BTreeMap;
 use serde_json::{Map, Value, json};
 
 use super::{
-    AlgorithmSpec, algorithm_component, document, primitive, property, serial_from, slug,
-    unique_refs,
+    AlgorithmSpec, algorithm_component, announced, document, primitive, property, serial_from,
+    slug, unique_refs,
 };
-use crate::model::{ClassicalStatus, Primitive, QuantumStatus};
+use crate::model::{ClassicalStatus, Confidence, Detection, Primitive, QuantumStatus};
 use crate::output::SshReport;
 use crate::ssh::{Observation, Offered};
+
+/// How an SSH server was read, for `methods[].value`.
+const METHOD: &str = "algorithm lists of a live SSH server (SSH_MSG_KEXINIT)";
+
+/// Every component of this CBOM is read from a live server.
+fn labels() -> [Value; 2] {
+    [
+        property("confidence", Confidence::High.as_str()),
+        property("detection", Detection::Network.as_str()),
+    ]
+}
 
 type Key = (&'static str, String, Option<String>);
 
@@ -86,6 +97,7 @@ fn algorithm_components(r: &SshReport<'_>) -> (Vec<Key>, Vec<Value>) {
                 props.push(property("parameter", p.as_str()));
             }
             props.push(property("endpoints", a.occurrences.len().to_string()));
+            props.extend(labels());
             algorithm_component(
                 &AlgorithmSpec {
                     name: &a.name,
@@ -94,7 +106,7 @@ fn algorithm_components(r: &SshReport<'_>) -> (Vec<Key>, Vec<Value>) {
                     quantum: a.quantum,
                     classical: a.classical,
                     props,
-                    evidence: json!({ "occurrences": a.occurrences }),
+                    evidence: announced(METHOD, a.occurrences.clone()),
                 },
                 r.cbom_spec,
             )
@@ -138,15 +150,16 @@ fn protocol_component(r: &SshReport<'_>, o: &Observation, refs: &BTreeMap<&Key, 
         props.push(property("software", o.software.as_str()));
     }
     props.push(property("rules", rules.join(", ")));
+    props.extend(labels());
     json!({
         "type": "cryptographic-asset",
         "bom-ref": format!("crypto/protocol/ssh/{}", slug(&endpoint)),
         "name": format!("SSH {}", o.protocol_version),
         "cryptoProperties": { "assetType": "protocol", "protocolProperties": pp },
-        "evidence": { "occurrences": [{
+        "evidence": announced(METHOD, vec![json!({
             "location": endpoint,
             "additionalContext": format!("server key exchange list read at {}", o.measured_at),
-        }] },
+        })]),
         "properties": props,
     })
 }
