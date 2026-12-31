@@ -46,12 +46,19 @@ pub struct Input {
     /// File name inside the directory.
     pub file: String,
     pub kind: InputKind,
+    /// The target as the run recorded it (`scan` and `cert` only). It is
+    /// what was typed (`.`, `src`, `-`), so two inputs with the same root may
+    /// describe different targets.
+    pub root: Option<String>,
     /// `generated_at` of the run that wrote it.
     pub generated_at: String,
     /// Findings the file contributed to the merged set.
     pub findings: usize,
     /// Endpoints the file contributed (`tls` only).
     pub endpoints: usize,
+    /// Endpoints of the file that a later input measured again (`tls` only):
+    /// the later measurement is the one in the report.
+    pub superseded_endpoints: usize,
 }
 
 /// A `.json` file that is not an input, with the reason.
@@ -74,6 +81,23 @@ pub struct Merged {
     pub findings: Vec<Finding>,
     /// One summary per endpoint, ordered by category, host and port.
     pub endpoints: Vec<HostSummary>,
+}
+
+impl Merged {
+    /// The roots that more than one `scan` or `cert` input recorded, with the
+    /// files, in name order. Such inputs are two targets or two runs of one
+    /// target: the files do not say which, so all of them count and the
+    /// report points them out.
+    pub fn shared_roots(&self) -> Vec<(&str, Vec<&str>)> {
+        let mut by_root: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+        for i in &self.inputs {
+            if let Some(root) = &i.root {
+                by_root.entry(root).or_default().push(&i.file);
+            }
+        }
+        by_root.retain(|_, files| files.len() > 1);
+        by_root.into_iter().collect()
+    }
 }
 
 /// Why a directory could not be read.
@@ -171,13 +195,6 @@ fn parse(name: &str, text: &str) -> Result<Result<Parsed, String>, Error> {
         .map_err(|e| invalid(name, format!("not a valid {kind} report: {e}")))
 }
 
-struct ScanRun {
-    input: usize,
-    root: String,
-    generated_at: String,
-    findings: Vec<Finding>,
-}
-
 struct TlsRun {
     input: usize,
     generated_at: String,
@@ -206,7 +223,7 @@ pub fn load(dir: &Path) -> Result<Merged, Error> {
 
     let mut inputs: Vec<Input> = Vec::new();
     let mut skipped: Vec<Skipped> = Vec::new();
-    let mut scans: Vec<ScanRun> = Vec::new();
+    let mut findings: Vec<Finding> = Vec::new();
     let mut tlss: Vec<TlsRun> = Vec::new();
     for name in names {
         let path = dir.join(&name);
@@ -215,27 +232,29 @@ pub fn load(dir: &Path) -> Result<Merged, Error> {
         match parse(&name, &text)? {
             Err(reason) => skipped.push(Skipped { file: name, reason }),
             Ok(Parsed::Scan(s)) => {
+                // Every scan counts. `root` cannot tell a second run of one
+                // target from a run on another: two scans with the default
+                // root both record `.`.
                 inputs.push(Input {
                     file: name,
                     kind: InputKind::Scan,
-                    generated_at: s.generated_at.clone(),
-                    findings: 0,
-                    endpoints: 0,
-                });
-                scans.push(ScanRun {
-                    input: inputs.len() - 1,
-                    root: s.root,
+                    root: Some(s.root).filter(|r| !r.is_empty()),
                     generated_at: s.generated_at,
-                    findings: s.findings,
+                    findings: s.findings.len(),
+                    endpoints: 0,
+                    superseded_endpoints: 0,
                 });
+                findings.extend(s.findings);
             }
             Ok(Parsed::Tls(t)) => {
                 inputs.push(Input {
                     file: name,
                     kind: InputKind::Tls,
+                    root: None,
                     generated_at: t.generated_at.clone(),
                     findings: 0,
                     endpoints: 0,
+                    superseded_endpoints: 0,
                 });
                 tlss.push(TlsRun {
                     input: inputs.len() - 1,
@@ -253,31 +272,6 @@ pub fn load(dir: &Path) -> Result<Merged, Error> {
         });
     }
 
-    let mut findings: Vec<Finding> = Vec::new();
-    // Two scans of the same target describe the same tree at two times: the
-    // later one stands in for the earlier.
-    let mut latest: BTreeMap<&str, usize> = BTreeMap::new();
-    for (i, s) in scans.iter().enumerate() {
-        let slot = latest.entry(s.root.as_str()).or_insert(i);
-        if (&s.generated_at, i) >= (&scans[*slot].generated_at, *slot) {
-            *slot = i;
-        }
-    }
-    for (i, s) in scans.iter().enumerate() {
-        let winner = latest[s.root.as_str()];
-        if winner != i {
-            skipped.push(Skipped {
-                file: inputs[s.input].file.clone(),
-                reason: format!(
-                    "superseded by a later run on the same target (`{}`)",
-                    inputs[scans[winner].input].file
-                ),
-            });
-            continue;
-        }
-        inputs[s.input].findings = s.findings.len();
-        findings.extend(s.findings.iter().cloned());
-    }
     // Per endpoint, the latest measurement.
     let mut best: BTreeMap<(String, u16), usize> = BTreeMap::new();
     for (i, t) in tlss.iter().enumerate() {
@@ -291,9 +285,13 @@ pub fn load(dir: &Path) -> Result<Merged, Error> {
     let mut endpoints: Vec<HostSummary> = Vec::new();
     for (i, t) in tlss.iter().enumerate() {
         let wins = |host: &str, port: u16| best.get(&(host.to_string(), port)) == Some(&i);
-        for e in t.endpoints.iter().filter(|e| wins(&e.host, e.port)) {
-            endpoints.push(e.clone());
-            inputs[t.input].endpoints += 1;
+        for e in &t.endpoints {
+            if wins(&e.host, e.port) {
+                endpoints.push(e.clone());
+                inputs[t.input].endpoints += 1;
+            } else {
+                inputs[t.input].superseded_endpoints += 1;
+            }
         }
         for f in &t.findings {
             let keep = match (&f.host, f.port) {

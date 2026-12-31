@@ -535,6 +535,31 @@ pub fn tls(r: &TlsReport<'_>, lang: Lang) -> String {
     tidy(s)
 }
 
+/// What the counts of the inputs do not show on their own: files that share a
+/// root, and endpoints that a later file replaced.
+pub fn report_notes(r: &crate::report::Merged, m: &Messages) -> Vec<String> {
+    let mut notes: Vec<String> = r
+        .shared_roots()
+        .into_iter()
+        .map(|(root, files)| {
+            let files: Vec<String> = files.into_iter().map(code).collect();
+            // The file names go in first: a root may contain braces.
+            let text = fill(m.report_same_root, &[("files", &files.join(", "))]);
+            text.replace("`{root}`", &code(root))
+        })
+        .collect();
+    notes.extend(
+        r.inputs
+            .iter()
+            .filter(|i| i.superseded_endpoints > 0)
+            .map(|i| {
+                let n = i.superseded_endpoints;
+                fill(m.report_superseded, &[("n", &n), ("file", &code(&i.file))])
+            }),
+    );
+    notes
+}
+
 /// `consolidated.md`: the merged inputs of `report`.
 pub fn report(r: &crate::report::Merged, lang: Lang) -> String {
     let m = messages(lang);
@@ -563,6 +588,9 @@ pub fn report(r: &crate::report::Merged, lang: Lang) -> String {
             i.findings,
             i.endpoints
         );
+    }
+    for note in report_notes(r, m) {
+        let _ = writeln!(s, "\n{note}");
     }
     if !r.skipped.is_empty() {
         let _ = writeln!(s, "\n## {}\n", m.report_skipped);

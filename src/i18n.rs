@@ -221,6 +221,10 @@ pub struct Messages {
     pub report_skipped: &'static str,
     pub report_reason: &'static str,
     pub report_note: &'static str,
+    /// `{root}`, `{files}`.
+    pub report_same_root: &'static str,
+    /// `{file}`, `{n}`.
+    pub report_superseded: &'static str,
     /// `{inputs}`, `{skipped}`, `{findings}`, `{endpoints}`.
     pub console_report: &'static str,
     pub disclaimer_short: &'static str,
@@ -451,6 +455,8 @@ static EN: Messages = Messages {
     report_skipped: "Skipped",
     report_reason: "Reason",
     report_note: "Merged from the JSON files that earlier runs of `scan`, `tls` and `cert` wrote. Nothing was scanned or probed for this report; each finding is as its run reported it, and the generation time is the latest of the inputs.",
+    report_same_root: "{files} have the same root, `{root}`. All of them count, because the root does not say whether they are different targets. If they are runs of one target, its findings are counted once per run: keep only the latest file.",
+    report_superseded: "{n} endpoint(s) of {file} are not in this report: a later input measured them again.",
     console_report: "{inputs} input file(s), {skipped} skipped, {findings} finding(s), {endpoints} endpoint(s)",
     disclaimer_short: "Pattern-based detection with false positives; not a certification or audit.",
 };
@@ -612,6 +618,8 @@ static PT: Messages = Messages {
     report_skipped: "Ignorados",
     report_reason: "Motivo",
     report_note: "Reunido a partir dos arquivos JSON que execuções anteriores de `scan`, `tls` e `cert` gravaram. Nada foi varrido nem sondado para este relatório; cada achado está como a sua execução o relatou, e a data de geração é a mais recente das entradas.",
+    report_same_root: "{files} têm a mesma raiz, `{root}`. Todos contam, porque a raiz não diz se são alvos diferentes. Se forem execuções sobre o mesmo alvo, os achados dele são contados uma vez por execução: deixe só o arquivo mais recente.",
+    report_superseded: "{n} endpoint(s) de {file} não estão neste relatório: uma entrada posterior os mediu de novo.",
     console_report: "{inputs} arquivo(s) de entrada, {skipped} ignorado(s), {findings} achado(s), {endpoints} endpoint(s)",
     disclaimer_short: "Detecção por padrões, com falsos positivos; não é certificação nem auditoria.",
 };
@@ -648,6 +656,8 @@ mod tests {
             (EN.certcmd_past_disallowed, PT.certcmd_past_disallowed),
             (EN.console_cert, PT.console_cert),
             (EN.console_report, PT.console_report),
+            (EN.report_same_root, PT.report_same_root),
+            (EN.report_superseded, PT.report_superseded),
         ] {
             assert_eq!(names(en), names(pt), "{en}");
         }

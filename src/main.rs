@@ -779,6 +779,9 @@ fn run_report(args: &ReportArgs) -> ExitCode {
                 ]
             )
         );
+        for note in output::md::report_notes(&merged, m) {
+            out!("{note}");
+        }
         print_written(&written, m);
     }
     ExitCode::SUCCESS
