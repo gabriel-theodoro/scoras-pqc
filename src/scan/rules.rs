@@ -2458,7 +2458,8 @@ pub static LINE_RULES: LazyLock<Vec<LineRule>> = LazyLock::new(|| {
         LineRule {
             id: "pqc-adoption",
             re: re(concat!(
-                r"(?:\bX25519MLKEM768\b|\bSecP256r1MLKEM768\b|\bSecP384r1MLKEM1024\b|\bmlkem768x25519-sha256\b",
+                r"(?:\bX25519MLKEM768\b|\bSecP256r1MLKEM768\b|\bSecP384r1MLKEM1024\b",
+                r"|\bmlkem768(?:x25519|nistp256)-sha256\b|\bmlkem1024nistp384-sha384\b",
                 r"|\bsntrup761x25519-sha512\b|(?i:\bml[_-]?kem[_-]?(?:512|768|1024)\b)|(?i:\bml[_-]?dsa[_-]?(?:44|65|87)\b)",
                 r"|(?i:\bslh[_-]?dsa[_-]?(?:sha2|shake))|(?i:\b(?:fn[_-]?dsa|falcon)[_-]?(?:512|1024)\b)",
                 r"|(?i:\bhqc[_-]?(?:128|192|256)\b)",
@@ -4604,6 +4605,8 @@ mod tests {
                 "kx_groups: vec![kx_group::X25519MLKEM768]",
                 "kem = oqs.KeyEncapsulation('ML-KEM-768')",
                 "KexAlgorithms mlkem768x25519-sha256",
+                r#"asyncssh.connect(host, kex_algs=["mlkem1024nistp384-sha384"])"#,
+                r#"KeyExchanges: []string{"mlkem768nistp256-sha256"},"#,
                 "sig = ML_DSA_65.sign(msg)",
                 "alg = 'SLH-DSA-SHA2-128s'",
                 "signer = FnDsa(\"FN-DSA-512\")",
@@ -4613,6 +4616,7 @@ mod tests {
             &[
                 "# we should look at ML-KEM someday",
                 "let mlkem = 1;",
+                "kex = 'ecdh-sha2-nistp384'",
                 "import falcon  # web framework",
                 "app = falcon.App()",
                 "hqc_team = 'headquarters'",

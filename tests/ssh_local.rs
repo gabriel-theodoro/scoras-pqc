@@ -35,6 +35,15 @@ const HYBRID: Lists = Lists {
     enc_s2c: "chacha20-poly1305@openssh.com,aes256-gcm@openssh.com,aes128-ctr",
 };
 
+/// A server that migrated to the hybrid method with P-384 and offers nothing
+/// else.
+const HYBRID_P384: Lists = Lists {
+    kex: "mlkem1024nistp384-sha384,ext-info-s",
+    host_key: "ecdsa-sha2-nistp384",
+    enc_c2s: "aes256-gcm@openssh.com",
+    enc_s2c: "aes256-gcm@openssh.com",
+};
+
 const CLASSIC: Lists = Lists {
     kex: "curve25519-sha256,diffie-hellman-group14-sha256,ecdh-sha2-nistp384",
     host_key: "ssh-ed25519,ssh-rsa",
@@ -177,6 +186,32 @@ fn temp_dir(name: &str) -> PathBuf {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn every_hybrid_method_of_rfc_10042_counts() {
+    let (p384, _) = serve(Script::Kexinit(HYBRID_P384)).await;
+    let (p256, _) = serve(Script::Kexinit(Lists {
+        kex: "mlkem768nistp256-sha256",
+        ..HYBRID_P384
+    }))
+    .await;
+    let list = vec![target("p384", p384.port()), target("p256", p256.port())];
+    let obs = probe::probe_all(&list, &opts(), &|_| {}).await;
+    let findings = ssh::findings(&obs);
+    for (port, name) in [
+        (p384.port(), "mlkem1024nistp384-sha384"),
+        (p256.port(), "mlkem768nistp256-sha256"),
+    ] {
+        let o = obs.iter().find(|o| o.port == port).unwrap();
+        assert!(o.hybrid, "{o:?}");
+        assert_eq!(o.kex[0].algorithm.as_deref(), Some(name));
+        let of: Vec<_> = findings.iter().filter(|f| f.port == Some(port)).collect();
+        assert_eq!(of.len(), 1, "{of:?}");
+        assert_eq!(of[0].rule, "ssh-hybrid-kex");
+        let asset = of[0].asset.as_ref().unwrap();
+        assert_eq!(asset.algorithm.as_deref(), Some(name));
+    }
+}
+
+#[tokio::test]
 async fn hybrid_classic_and_unreachable() {
     let (hyb, hyb_log) = serve(Script::Kexinit(HYBRID)).await;
     let (cls, _) = serve(Script::Kexinit(CLASSIC)).await;

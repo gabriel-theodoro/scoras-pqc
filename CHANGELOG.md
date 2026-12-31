@@ -48,10 +48,14 @@ is removed or its meaning changes.
   and closes the connection, with no key exchange and no authentication. The
   key exchange, host key and cipher algorithms offered are classified with
   the algorithm catalog. New rules `ssh-hybrid-kex` (`mlkem768x25519-sha256`,
-  RFC 10042; `sntrup761x25519-sha512`, RFC 9941, also under its earlier
+  `mlkem768nistp256-sha256` and `mlkem1024nistp384-sha384`, RFC 10042;
+  `sntrup761x25519-sha512`, RFC 9941, also under its earlier
   `@openssh.com` name), `ssh-no-hybrid-kex` and `ssh-unreachable`. Output:
   `ssh-report.md`, `ssh.json` (new `schemas/ssh.schema.json`),
   `ssh-endpoints.csv` and `ssh.cdx.json` (CBOM, protocol type `ssh`).
+- `mlkem768nistp256-sha256` and `mlkem1024nistp384-sha384`, the other hybrid
+  SSH key exchange methods of RFC 10042, are in the algorithm catalog, and
+  `pqc-adoption` reports them in code as well as in OpenSSH configuration.
 
 ## [0.3.1] - 2026-12-31
 
