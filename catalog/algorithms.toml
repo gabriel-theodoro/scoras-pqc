@@ -20,7 +20,11 @@
 #                checks the families against the registry)
 #   oid          object identifier of the algorithm, when one identifier
 #                covers every parameter; omitted otherwise (a mode-specific
-#                identifier, such as AES-CBC versus AES-GCM, is not guessed)
+#                identifier, such as AES-CBC versus AES-GCM, is not guessed).
+#                For a public-key algorithm it is the type of the key, as the
+#                algorithm field of SubjectPublicKeyInfo carries it, never a
+#                scheme or a hash: ECDH and ECDSA both have id-ecPublicKey
+#                (RFC 5480), and RSA has rsaEncryption for both primitives
 #   parameter_oids  parameter (as in `variants`) to the object identifier
 #                that fixes it, such as ML-KEM-768
 #   aliases      other spellings that mean this algorithm
@@ -196,7 +200,7 @@ note = { en = "Classical strength depends on the key size; NIST requires at leas
 name = "ECDH"
 primitive = "key-establishment"
 registry = ["ECDH"]
-oid = "1.3.132.1.12"
+oid = "1.2.840.10045.2.1"
 aliases = ["ECDHE", "ECDiffieHellman", "ECDiffieHellmanCng", "createECDH", "ECDH_compute_key"]
 variants = [
   { alias = "ECDH-ES", parameter = "ephemeral-static" },

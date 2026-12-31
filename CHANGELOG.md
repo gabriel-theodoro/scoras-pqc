@@ -35,7 +35,9 @@ is removed or its meaning changes.
   that describe it, or says why it has none, and carries its object identifier
   where one identifier covers it (per parameter set for ML-KEM, ML-DSA, SLH-DSA
   and EdDSA). Where an algorithm has no single identifier, such as AES, whose
-  identifiers depend on the mode, the field is left out. The CBOM emits
+  identifiers depend on the mode, the field is left out. For a public-key
+  algorithm the identifier is the type of the key, not the scheme:
+  `id-ecPublicKey` for ECDH and ECDSA, `rsaEncryption` for RSA. The CBOM emits
   `cryptoProperties.oid` for algorithm components, and takes
   `algorithmProperties.algorithmFamily` from the catalog. The JSON
   `schema_version` stays 1: the change is additive. `tests/registry.rs` fails

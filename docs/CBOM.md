@@ -115,6 +115,7 @@ existing consumers.
 |---|---|
 | `bom-ref` | `crypto/algorithm/<name>[-<parameter>]`, lowercase |
 | `name` | The catalog name, followed by the parameter when there is one (`RSA OAEP with SHA-256`, `ECDH P-256`). When the parameter already contains the name, it is used alone (`ML-KEM-768`). |
+| `oid` | The object identifier in `catalog/algorithms.toml`, when there is one. See [Object identifiers](#object-identifiers) |
 | `algorithmProperties.primitive` | From the table below |
 | `algorithmProperties.parameterSetIdentifier` | The parameter set: `768` for ML-KEM-768, `SHA2-128s` for SLH-DSA-SHA2-128s, `128` for AES-128, `256` for SHA-256 |
 | `algorithmProperties.mode` | `gcm`, `cbc` or `ctr` from an AES parameter; `ecb` for `ecb-mode` |
@@ -155,6 +156,25 @@ the hash in `PSS with SHA-256` is not written as the padding.
 
 A test checks that every algorithm in `catalog/algorithms.toml` has a
 primitive here, so a new algorithm cannot be added without one.
+
+### Object identifiers
+
+`cryptoProperties.oid` identifies the algorithm alone, and is left out when no
+single identifier covers what the finding says:
+
+- For a public-key algorithm it is the **type of the key**, the identifier in
+  the `algorithm` field of `SubjectPublicKeyInfo`. It does not say which scheme
+  or hash is used, because a finding often does not know. ECDH and ECDSA
+  therefore have the same one, `id-ecPublicKey` (`1.2.840.10045.2.1`,
+  RFC 5480), and RSA has `rsaEncryption` (`1.2.840.113549.1.1.1`) both for
+  encryption and for signatures. Use `primitive` and `name` to tell them apart.
+- ML-KEM, ML-DSA, SLH-DSA and EdDSA have one identifier per parameter set, for
+  the key and for the scheme. Without a parameter set the field is left out.
+- A hash has the identifier of the hash.
+- AES, 3DES, DES, RC2 and Blowfish have none: their identifiers name a mode or a
+  key wrap as well. The hybrid groups, a mode of operation (ECB) and a protocol
+  version have none either, and neither do HQC and FN-DSA, whose standards are
+  not final.
 
 ### NIST security category
 
